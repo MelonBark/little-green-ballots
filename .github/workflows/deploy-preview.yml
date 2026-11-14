@@ -1,0 +1,71 @@
+# Syncs this branch's static files to MelonBark/little-green-ballots-preview main.
+# That repo's Pages site is already https://melonbark.com/little-green-ballots-preview/
+# (source: main /). This workflow does not change production or copy CNAME.
+name: Deploy preview site
+
+on:
+  push:
+    branches:
+      - sprint/lgb-mvp-landing-mock
+  workflow_dispatch:
+
+concurrency:
+  group: preview-pages
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require preview deploy token
+        id: gate
+        env:
+          PREVIEW_DEPLOY_TOKEN: ${{ secrets.PREVIEW_DEPLOY_TOKEN }}
+        run: |
+          if [ -z "${PREVIEW_DEPLOY_TOKEN}" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::PREVIEW_DEPLOY_TOKEN is unset, so this job did not publish. Add a fine-grained PAT (Contents read/write on MelonBark/little-green-ballots-preview only) as Actions secret PREVIEW_DEPLOY_TOKEN on MelonBark/little-green-ballots, then re-run Deploy preview site. Production Pages is unchanged."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true'
+
+      - name: Sync static files to preview main
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          PREVIEW_DEPLOY_TOKEN: ${{ secrets.PREVIEW_DEPLOY_TOKEN }}
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "${PREVIEW_DEPLOY_TOKEN}" | base64 -w0)
+          echo "::add-mask::${auth}"
+          git clone --depth 1 "https://github.com/MelonBark/little-green-ballots-preview.git" _preview_repo
+          rsync -a --delete \
+            --exclude '.git/' \
+            --exclude '.github/' \
+            --exclude '_preview_repo/' \
+            --exclude 'CNAME' \
+            --exclude '.nojekyll' \
+            ./ _preview_repo/
+          rm -f _preview_repo/CNAME
+          touch _preview_repo/.nojekyll
+          if [ -e _preview_repo/CNAME ]; then
+            echo "Refusing to publish CNAME."
+            exit 1
+          fi
+          cd _preview_repo
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Preview main already matches."
+            exit 0
+          fi
+          git commit -m "Sync preview from ${GITHUB_SHA}"
+          git -c http.extraheader="AUTHORIZATION: basic ${auth}" \
+            push origin HEAD:main
+          echo "Preview URL: https://melonbark.com/little-green-ballots-preview/"
