@@ -1,6 +1,7 @@
 # Syncs this branch's static files to MelonBark/little-green-ballots-preview main.
-# That repo's Pages site is already https://melonbark.com/little-green-ballots-preview/
-# (source: main /). This workflow does not change production or copy CNAME.
+# Preview Pages: https://preview.littlegreenballots.com/
+# Writes that hostname into the preview CNAME. Never copies this repo's
+# production CNAME (littlegreenballots.com) and does not change production.
 name: Deploy preview site
 
 on:
@@ -51,10 +52,17 @@ jobs:
             --exclude 'CNAME' \
             --exclude '.nojekyll' \
             ./ _preview_repo/
-          rm -f _preview_repo/CNAME
           touch _preview_repo/.nojekyll
-          if [ -e _preview_repo/CNAME ]; then
-            echo "Refusing to publish CNAME."
+          # Source CNAME is the production domain. Write the preview hostname only.
+          preview_host=preview.littlegreenballots.com
+          if [ "$preview_host" = "littlegreenballots.com" ]; then
+            echo "Refusing to publish the production hostname."
+            exit 1
+          fi
+          printf '%s\n' "$preview_host" > _preview_repo/CNAME
+          published=$(tr -d '[:space:]' < _preview_repo/CNAME)
+          if [ "$published" != "$preview_host" ]; then
+            echo "Refusing to publish CNAME '$published'."
             exit 1
           fi
           cd _preview_repo
@@ -68,4 +76,4 @@ jobs:
           git commit -m "Sync preview from ${GITHUB_SHA}"
           git -c http.extraheader="AUTHORIZATION: basic ${auth}" \
             push origin HEAD:main
-          echo "Preview URL: https://melonbark.com/little-green-ballots-preview/"
+          echo "Preview URL: https://preview.littlegreenballots.com/"
