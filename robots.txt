@@ -1,0 +1,7 @@
+# robots.txt for https://littlegreenballots.com/
+User-agent: *
+Allow: /
+
+# AI-crawler policy: STUB. Pending Mark's choice; no AI-crawler rules are set yet.
+
+Sitemap: https://littlegreenballots.com/sitemap.xml
