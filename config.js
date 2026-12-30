@@ -1,6 +1,6 @@
 // Paste the Microsoft 365 Forms waitlist URL on the next line only.
 // It must be an https://forms.office.com/ link. Leave REPLACE_ME in place
-// until that form exists — the button then shows "Waitlist form coming soon."
+// until that form exists; the button then shows "The waitlist form is not connected yet".
 const WAITLIST_FORM_URL = "https://forms.office.com/REPLACE_ME";
 
 (function () {
@@ -25,6 +25,5 @@ const WAITLIST_FORM_URL = "https://forms.office.com/REPLACE_ME";
     event.preventDefault();
     if (!note) return;
     note.hidden = false;
-    note.textContent = "Waitlist form coming soon.";
   });
 })();
